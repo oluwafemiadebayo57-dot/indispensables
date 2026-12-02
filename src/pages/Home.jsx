@@ -39,9 +39,10 @@ export default function Home() {
   return (
     <div className="bg-canvas overflow-x-hidden">
       
-      {/* 1. HERO SECTION */}
-      <section className="relative min-h-[90vh] flex items-center overflow-hidden bg-brand-purple">
-        {/* Cloudinary optimization + fetchPriority for the main hero image */}
+      {/* =========================================
+          1. HERO SECTION (Former Design)
+          ========================================= */}
+      <section className="relative min-h-[90vh] flex items-center overflow-hidden bg-brand-purple pb-24 md:pb-32">
         <img 
           src="https://res.cloudinary.com/izxlyyn5/image/upload/w_1600,q_auto,f_auto/v1793972187/FEB_22TH_2026_18_of_38.jpg" 
           alt="Indispensables Teens" 
@@ -51,7 +52,7 @@ export default function Home() {
         
         <div className="absolute inset-0 bg-gradient-to-t from-brand-purple via-brand-purple/90 to-brand-purple/40 md:bg-gradient-to-r md:from-brand-purple md:via-brand-purple/80 md:to-transparent"></div>
 
-        <div className="max-w-7xl mx-auto px-6 py-20 md:py-32 relative z-10 flex flex-col md:flex-row items-center gap-12 w-full">
+        <div className="max-w-7xl mx-auto px-6 py-20 relative z-10 flex flex-col md:flex-row items-center gap-12 w-full mt-10">
           
           <div className="md:w-3/5 text-center md:text-left flex flex-col items-center md:items-start">
             <span className="animate-fade-in-up inline-block py-1.5 px-4 rounded-full bg-brand-orange text-white text-xs md:text-sm font-bold tracking-wider mb-6 shadow-lg">
@@ -109,9 +110,62 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 2. EXECUTIVE MARQUEE */}
+      {/* =========================================
+          2. FLOATING NEXT EVENT SPOTLIGHT (The New Upgrade)
+          ========================================= */}
+      {nextEvent && (
+        <section className="relative z-30 -mt-20 md:-mt-32 px-4">
+          <div className="max-w-5xl mx-auto bg-white rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.15)] overflow-hidden border border-gray-100 flex flex-col md:flex-row">
+            
+            {/* Flyer */}
+            <div className="md:w-2/5 h-72 md:h-auto relative bg-gray-50 flex items-center justify-center p-4">
+              <img 
+                src={nextEvent.flyerUrl || 'https://via.placeholder.com/600x800?text=Event+Flyer'} 
+                alt={nextEvent.title} 
+                loading="lazy"
+                className="w-full h-full object-contain max-h-[350px] md:max-h-full rounded-xl shadow-sm" 
+              />
+            </div>
+
+            {/* Event Details */}
+            <div className="md:w-3/5 p-8 md:p-12 flex flex-col justify-center bg-white text-center md:text-left relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-brand-orange/5 rounded-bl-full pointer-events-none"></div>
+              
+              <span className="text-brand-orange font-bold tracking-widest text-xs uppercase mb-3 flex items-center justify-center md:justify-start gap-2">
+                <span className="w-2 h-2 rounded-full bg-brand-orange animate-pulse"></span> Up Next
+              </span>
+              
+              <h2 className="text-3xl md:text-4xl font-extrabold text-brand-purple mb-4 leading-tight">
+                {nextEvent.title}
+              </h2>
+              
+              <div className="flex flex-wrap justify-center md:justify-start gap-4 text-sm font-medium text-gray-600 mb-6">
+                <span className="bg-gray-100 px-3 py-1.5 rounded-lg flex items-center gap-2">📅 {nextEvent.displayDate}</span>
+                <span className="bg-gray-100 px-3 py-1.5 rounded-lg flex items-center gap-2">📍 {nextEvent.location}</span>
+              </div>
+
+              <p className="text-gray-500 mb-8 line-clamp-2 md:line-clamp-3 leading-relaxed">
+                {nextEvent.description}
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-center gap-4 mt-auto">
+                <Link to={`/events/${nextEvent.slug}`} className="w-full sm:w-auto bg-brand-purple text-white px-8 py-4 rounded-xl font-bold hover:bg-brand-purple/90 transition-all shadow-lg hover:-translate-y-1 text-center">
+                  Register Now
+                </Link>
+                <div className="w-full sm:w-auto flex justify-center">
+                  <Countdown targetDate={nextEvent.targetDate} colorTheme="purple" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* =========================================
+          3. EXECUTIVE MARQUEE (Former Design)
+          ========================================= */}
       {executives.length > 0 && (
-        <section className="bg-brand-purple py-12 border-t border-white/10 relative z-20 overflow-hidden">
+        <section className="bg-brand-purple py-12 border-t border-white/10 relative z-20 overflow-hidden mt-20">
           <div className="text-center mb-6">
             <p className="text-brand-orange font-bold uppercase tracking-widest text-sm">Meet the Leadership</p>
           </div>
@@ -138,54 +192,32 @@ export default function Home() {
         </section>
       )}
 
-      {/* 3. FEATURED EVENT */}
-      {nextEvent && (
-        <section className="py-24 bg-gray-50 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-brand-orange/5 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-brand-purple/5 rounded-full blur-3xl"></div>
-
-          <div className="max-w-7xl mx-auto px-4 relative z-10">
-            <div className="text-center mb-12 animate-fade-in-up">
-              <span className="bg-brand-purple text-white px-4 py-1 rounded-full text-sm font-bold tracking-widest uppercase mb-4 inline-block shadow-md">Don't Miss Out</span>
-              <h2 className="text-3xl md:text-5xl font-extrabold text-brand-purple">Upcoming Highlight</h2>
-            </div>
-
-            <div className="bg-white rounded-[3rem] shadow-2xl overflow-hidden border border-gray-100 flex flex-col lg:flex-row">
-              <div className="lg:w-1/2 relative bg-gray-100 flex items-center justify-center min-h-[300px]">
-                <img src={nextEvent.flyerUrl || 'https://via.placeholder.com/800x800?text=Event+Flyer'} alt={nextEvent.title} loading="lazy" decoding="async" className="w-full h-auto max-h-[600px] lg:max-h-full lg:h-full object-contain lg:object-cover object-center" />
-              </div>
-              <div className="lg:w-1/2 p-8 md:p-12 flex flex-col justify-center bg-white text-center lg:text-left">
-                <div className="flex items-center justify-center lg:justify-start gap-4 text-brand-orange font-bold text-sm mb-4">
-                  <span className="bg-orange-50 px-3 py-1 rounded-lg">📅 {nextEvent.displayDate}</span>
-                  <span className="bg-orange-50 px-3 py-1 rounded-lg">📍 {nextEvent.location}</span>
-                </div>
-                <h3 className="text-3xl md:text-5xl font-extrabold text-brand-purple mb-6 leading-tight">{nextEvent.title}</h3>
-                <p className="text-gray-600 text-lg mb-8 leading-relaxed line-clamp-3">{nextEvent.description}</p>
-                <div className="mb-8">
-                  <p className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4">Event Starts In</p>
-                  <div className="flex justify-center lg:justify-start"><Countdown targetDate={nextEvent.targetDate} colorTheme="purple" /></div>
-                </div>
-                <Link to={`/events/${nextEvent.slug}`} className="w-full bg-brand-orange text-white py-4 rounded-xl font-bold text-lg hover:bg-orange-500 transition-all shadow-xl hover:-translate-y-1 text-center inline-block">Register Now</Link>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* 4. WELCOME MESSAGE */}
+      {/* =========================================
+          4. WELCOME MESSAGE (With 300+ Active Teens Badge)
+          ========================================= */}
       <section className="py-24 bg-white overflow-hidden">
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center gap-16">
-          <div className="md:w-1/2 relative">
-            <div className="absolute top-4 left-4 w-full h-full bg-brand-orange/10 rounded-[2rem] -z-10"></div>
-            <img 
-              src="https://res.cloudinary.com/izxlyyn5/image/upload/w_800,q_auto,f_auto/v1793961854/photo_6012415557241606481_y.jpg" 
-              alt="Indispensables Teens" 
-              loading="lazy"
-              decoding="async"
-              className="rounded-[2rem] shadow-xl w-full h-[400px] md:h-[500px] object-cover object-top border-4 border-white"
-            />
+          
+          <div className="md:w-1/2 relative w-full flex justify-center">
+            <div className="relative w-full max-w-md">
+              <div className="absolute top-4 left-4 w-full h-full bg-brand-orange/10 rounded-[2rem] -z-10"></div>
+              <img 
+                src="https://res.cloudinary.com/izxlyyn5/image/upload/w_800,q_auto,f_auto/v1793961854/photo_6012415557241606481_y.jpg" 
+                alt="Indispensables Teens" 
+                loading="lazy"
+                decoding="async"
+                className="rounded-[2rem] shadow-xl w-full h-[400px] md:h-[500px] object-cover object-top border-4 border-white relative z-10"
+              />
+              
+              {/* THE 300+ ACTIVE TEENS BADGE */}
+              <div className="absolute -bottom-6 -right-6 bg-white p-6 rounded-3xl shadow-2xl z-20 border border-gray-100 hover:-translate-y-2 transition-transform duration-300">
+                <p className="text-4xl font-extrabold text-brand-orange">300+</p>
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">Active Teens</p>
+              </div>
+            </div>
           </div>
-          <div className="md:w-1/2 text-center md:text-left">
+
+          <div className="md:w-1/2 text-center md:text-left mt-10 md:mt-0">
             <h2 className="text-brand-orange font-bold uppercase tracking-widest text-sm mb-3">Welcome Home</h2>
             <h3 className="text-3xl md:text-5xl font-extrabold text-brand-purple mb-6 leading-[1.15]">A Place Where Teens <br className="hidden md:block"/> Belong, Grow, and Thrive</h3>
             <p className="text-gray-600 mb-6 text-lg leading-relaxed">We are the Teen Affairs ministry of the Redeemed Christian Church of God, Ondo Province 11. Our heartbeat is to see every teenager discover their God-given purpose and walk in it.</p>
@@ -195,7 +227,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 5. MISSION & VISION */}
+      {/* =========================================
+          5. MISSION & VISION (Former Design)
+          ========================================= */}
       <section className="py-24 bg-gray-50 relative">
         <div className="max-w-7xl mx-auto px-6">
           <div className="text-center mb-16">
@@ -248,7 +282,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 6. GIVE / PARTNER CTA */}
+      {/* =========================================
+          6. GIVE / PARTNER CTA (Former Design)
+          ========================================= */}
       <section className="py-24 bg-white">
         <div className="max-w-5xl mx-auto px-6">
           <div className="bg-brand-purple rounded-[3rem] p-10 md:p-20 text-center text-white shadow-2xl relative overflow-hidden">
