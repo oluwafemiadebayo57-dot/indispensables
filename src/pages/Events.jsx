@@ -49,11 +49,14 @@ export default function Events() {
               <p className="text-gray-500 text-lg">No events scheduled at the moment. Check back soon!</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            /* CHANGED TO FLEX WRAP */
+            <div className="flex flex-wrap justify-center gap-8">
               {events.map((event) => (
-                <div key={event.id} className="bg-white rounded-2xl overflow-hidden shadow-lg border border-gray-100 flex flex-col group">
+                /* FIXED WIDTH ON DESKTOP */
+                <div key={event.id} className="bg-white rounded-3xl overflow-hidden shadow-xl border border-gray-100 flex flex-col group w-full md:w-[400px]">
                   
-                  <div className="h-72 w-full relative overflow-hidden bg-gray-50 flex items-center justify-center p-2">
+                  {/* INCREASED HEIGHT FOR FLYER */}
+                  <div className="h-[450px] w-full relative overflow-hidden bg-gray-50 flex items-center justify-center p-4">
                     <img 
                       src={event.flyerUrl || 'https://via.placeholder.com/400x600?text=No+Flyer'} 
                       alt={event.title} 
@@ -63,12 +66,17 @@ export default function Events() {
                     />
                   </div>
                   
-                  <div className="p-6 flex flex-col flex-grow">
-                    <div className="text-sm text-brand-orange font-bold mb-2">📅 {event.displayDate || event.date}</div>
-                    <h3 className="text-2xl font-bold text-brand-purple mb-2">{event.title}</h3>
-                    <p className="text-gray-500 text-sm mb-4">📍 {event.location}</p>
-                    <p className="text-gray-600 mb-6 flex-grow line-clamp-3">{event.description}</p>
-                    <Link to={`/events/${event.slug}`} className="w-full text-center bg-brand-purple text-white py-3 rounded-lg font-bold hover:bg-brand-purple/90 transition">
+                  <div className="p-6 md:p-8 flex flex-col flex-grow bg-white border-t border-gray-100">
+                    <div className="text-sm text-brand-orange font-bold mb-3 flex items-center gap-2">
+                      <span className="bg-orange-50 px-3 py-1 rounded-lg">📅 {event.displayDate || event.date}</span>
+                    </div>
+                    <h3 className="text-2xl font-extrabold text-brand-purple mb-3">{event.title}</h3>
+                    <p className="text-gray-500 text-sm mb-4 flex items-start gap-2">
+                      <span className="text-brand-orange mt-0.5">📍</span> {event.location}
+                    </p>
+                    <p className="text-gray-600 mb-8 flex-grow line-clamp-3 leading-relaxed">{event.description}</p>
+                    
+                    <Link to={`/events/${event.slug}`} className="w-full text-center bg-brand-purple text-white py-4 rounded-xl font-bold hover:bg-brand-purple/90 transition shadow-md">
                       {event.isRegistrationOpen ? 'Register Now' : 'View Details'}
                     </Link>
                   </div>
