@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, where, doc, updateDoc, addDoc, deleteDoc, setDoc } from 'firebase/firestore'; 
+import { collection, getDocs, query, where, doc, updateDoc, addDoc, deleteDoc, setDoc, getDoc } from 'firebase/firestore'; 
 import { db } from '../../firebase/config';
 import AdminNav from '../../components/layout/AdminNav';
 import { sendEmail } from '../../utils/sendEmail'; 
@@ -12,6 +12,7 @@ export default function Registrations() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isEmailingAbsentees, setIsEmailingAbsentees] = useState(false);
   const [isEmailingUnpaid, setIsEmailingUnpaid] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false); // NEW
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [walkInData, setWalkInData] = useState({ fullName: '', phone: '', gender: '', parish: '', guardianName: '', guardianPhone: '', email: '' });
   const [walkInBusy, setWalkInBusy] = useState(false);
@@ -41,11 +42,8 @@ export default function Registrations() {
     try {
       if (currentStatus) return; 
       const time = new Date().toISOString();
-      // Update Private
       await updateDoc(doc(db, 'registrations', id), { attended: true, checkInTime: time });
-      // Update Public
-      await updateDoc(doc(db, 'publicTickets', id), { attended: true });
-      
+      await updateDoc(doc(db, 'publicTickets', id), { attended: true }).catch(() => {});
       setRegistrations(registrations.map(r => r.id === id ? { ...r, attended: true, checkInTime: time } : r));
     } catch (error) {
       console.error("Error updating attendance:", error);
@@ -54,11 +52,8 @@ export default function Registrations() {
 
   const handleMarkPaid = async (id) => {
     try {
-      // Update Private
       await updateDoc(doc(db, 'registrations', id), { paymentStatus: 'paid' });
-      // Update Public
-      await updateDoc(doc(db, 'publicTickets', id), { paymentStatus: 'paid' });
-
+      await updateDoc(doc(db, 'publicTickets', id), { paymentStatus: 'paid' }).catch(() => {});
       setRegistrations(registrations.map(r => r.id === id ? { ...r, paymentStatus: 'paid' } : r));
     } catch (error) {
       console.error("Error marking as paid:", error);
@@ -69,10 +64,43 @@ export default function Registrations() {
     if (!window.confirm(`Are you sure you want to completely DELETE ${name}'s registration?`)) return;
     try {
       await deleteDoc(doc(db, 'registrations', id));
-      await deleteDoc(doc(db, 'publicTickets', id));
+      await deleteDoc(doc(db, 'publicTickets', id)).catch(() => {});
       setRegistrations(registrations.filter(r => r.id !== id));
     } catch (error) {
       alert("Failed to delete registration.");
+    }
+  };
+
+  // NEW: SYNC FUNCTION
+  const handleSyncTracking = async () => {
+    if (!selectedEventId || registrations.length === 0) return;
+    if (!window.confirm(`This will sync public tracking data for all ${registrations.length} people. Proceed?`)) return;
+
+    setIsSyncing(true);
+    let count = 0;
+    try {
+      for (const reg of registrations) {
+        const publicRef = doc(db, 'publicTickets', reg.id);
+        const publicSnap = await getDoc(publicRef);
+        
+        // If they don't have a public ticket, create one
+        if (!publicSnap.exists()) {
+          await setDoc(publicRef, {
+            fullName: reg.fullName,
+            phone: reg.phone?.trim() || '',
+            eventId: reg.eventId,
+            paymentStatus: reg.paymentStatus || 'unpaid',
+            attended: reg.attended || false
+          });
+          count++;
+        }
+      }
+      alert(`Success! Synced ${count} missing tracking records.`);
+    } catch (error) {
+      console.error(error);
+      alert("Error syncing: " + error.message);
+    } finally {
+      setIsSyncing(false);
     }
   };
 
@@ -91,14 +119,13 @@ export default function Registrations() {
         isWalkIn: true
       });
 
-      // Create Public Ticket for Walk-in
       await setDoc(doc(db, 'publicTickets', docRef.id), {
         fullName: walkInData.fullName,
         phone: walkInData.phone.trim(),
         eventId: selectedEventId,
         paymentStatus: 'paid',
         attended: true
-      });
+      }).catch(() => {});
 
       setShowWalkIn(false);
       setWalkInData({ fullName: '', phone: '', gender: '', parish: '', guardianName: '', guardianPhone: '', email: '' });
@@ -235,12 +262,13 @@ export default function Registrations() {
               + Walk-In
             </button>
 
-            <button onClick={handleEmailUnpaid} disabled={!selectedEventId || totalUnpaid === 0 || isEmailingUnpaid} className="bg-yellow-500 text-white px-5 py-3 rounded-lg font-bold hover:bg-yellow-600 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
-              {isEmailingUnpaid ? 'Sending...' : `💰 Email Unpaid (${totalUnpaid})`}
+            {/* NEW SYNC BUTTON */}
+            <button onClick={handleSyncTracking} disabled={!selectedEventId || registrations.length === 0 || isSyncing} className="bg-purple-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-purple-700 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
+              {isSyncing ? 'Syncing...' : `🔄 Sync Tracking`}
             </button>
 
-            <button onClick={handleEmailAbsentees} disabled={!selectedEventId || totalAbsent === 0 || isEmailingAbsentees} className="bg-blue-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-blue-700 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
-              {isEmailingAbsentees ? 'Sending...' : `✉️ Email Absentees (${totalAbsent})`}
+            <button onClick={handleEmailUnpaid} disabled={!selectedEventId || totalUnpaid === 0 || isEmailingUnpaid} className="bg-yellow-500 text-white px-5 py-3 rounded-lg font-bold hover:bg-yellow-600 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
+              {isEmailingUnpaid ? 'Sending...' : `💰 Email Unpaid (${totalUnpaid})`}
             </button>
 
             <button onClick={downloadCSV} disabled={registrations.length === 0} className="bg-green-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-green-700 transition disabled:opacity-50 whitespace-nowrap">

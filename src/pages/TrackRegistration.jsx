@@ -25,7 +25,6 @@ export default function TrackRegistration() {
     setResults([]);
 
     try {
-      // Query the publicTickets collection instead of registrations
       const q = query(
         collection(db, 'publicTickets'),
         where('eventId', '==', selectedEventId),
