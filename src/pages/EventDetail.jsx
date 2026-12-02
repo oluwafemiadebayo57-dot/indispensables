@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, doc, setDoc } from 'firebase/firestore'; 
 import { db } from '../firebase/config';
 import Countdown from '../components/ui/Countdown';
 import { generateTicketPDF, getTicketBase64 } from '../utils/pdf';
@@ -43,7 +43,7 @@ export default function EventDetail() {
     setErrorMsg('');
     
     try {
-      // 1. Duplicate check
+      // 1. Try to check for duplicates (Admins can do this, public users cannot due to security rules)
       try {
         const q = query(
           collection(db, 'registrations'),
@@ -58,14 +58,14 @@ export default function EventDetail() {
           return; 
         }
       } catch (readError) {
-        console.log("Skipping duplicate check (public user).");
+        console.log("Cannot check for duplicates (permission denied), proceeding to register.");
       }
 
-      // 2. Calculate Fee (Fallback to 0 if undefined)
+      // 2. Calculate Fee
       const isWorkerBoolean = formData.isWorker === 'true';
       const feeAmount = isWorkerBoolean ? Number(eventData.workerFee || 0) : Number(eventData.nonWorkerFee || 0);
 
-      // 3. Save
+      // 3. Save Full Private Data to 'registrations'
       const docRef = await addDoc(collection(db, 'registrations'), {
         ...formData,
         isWorker: isWorkerBoolean,
@@ -80,12 +80,21 @@ export default function EventDetail() {
       
       const newRegId = docRef.id;
       setRegId(newRegId);
+
+      // 4. Save Safe Public Data to 'publicTickets' for Tracking
+      await setDoc(doc(db, 'publicTickets', newRegId), {
+        fullName: formData.fullName,
+        phone: formData.phone.trim(),
+        eventId: eventData.id,
+        paymentStatus: 'unpaid',
+        attended: false
+      });
       
-      // 4. Show Success Screen
+      // 5. Show Success Screen Immediately
       setSubmitted(true);
       window.scrollTo(0, 0);
 
-      // 5. Try to Send Email
+      // 6. Try to Send Email
       try {
         setEmailStatus('Sending ticket to your email...');
         const ticketBase64 = getTicketBase64({ id: newRegId, ...formData }, eventData);
@@ -124,7 +133,7 @@ export default function EventDetail() {
         
         setEmailStatus('Ticket sent to your email!');
       } catch (emailError) {
-        console.error("Email failed:", emailError);
+        console.error("Email failed but registration succeeded:", emailError);
         setEmailStatus('Registration saved! But we could not email your ticket. Please download it below.');
       }
 

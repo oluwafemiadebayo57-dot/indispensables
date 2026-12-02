@@ -7,7 +7,7 @@ export default function TrackRegistration() {
   const [selectedEventId, setSelectedEventId] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
+  const [results, setResults] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -22,11 +22,12 @@ export default function TrackRegistration() {
     e.preventDefault();
     setLoading(true);
     setError('');
-    setResult(null);
+    setResults([]);
 
     try {
+      // Query the publicTickets collection instead of registrations
       const q = query(
-        collection(db, 'registrations'),
+        collection(db, 'publicTickets'),
         where('eventId', '==', selectedEventId),
         where('phone', '==', phone.trim())
       );
@@ -35,9 +36,10 @@ export default function TrackRegistration() {
       if (snap.empty) {
         setError("No registration found for this phone number and event.");
       } else {
-        setResult(snap.docs[0].data());
+        setResults(snap.docs.map(doc => doc.data()));
       }
     } catch (err) {
+      console.error(err);
       setError("An error occurred. Please try again.");
     } finally {
       setLoading(false);
@@ -74,34 +76,39 @@ export default function TrackRegistration() {
 
         {error && <p className="text-red-500 text-center font-medium bg-red-50 p-4 rounded-lg">{error}</p>}
 
-        {result && (
-          <div className="bg-white rounded-2xl shadow-xl border-t-8 border-brand-purple overflow-hidden animate-fade-in-up">
-            <div className="p-6 border-b border-gray-100 bg-gray-50 text-center">
-              <p className="text-sm text-gray-500 uppercase tracking-widest font-bold mb-1">Registered Name</p>
-              <h2 className="text-2xl font-bold text-brand-purple">{result.fullName}</h2>
-            </div>
-            
-            <div className="p-6 space-y-4">
-              <div className="flex justify-between items-center p-4 rounded-xl border border-gray-100 bg-gray-50">
-                <span className="font-bold text-gray-700">Attendance Status</span>
-                <span className={`px-3 py-1 rounded-full text-sm font-bold ${result.attended ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
-                  {result.attended ? '✓ Attended' : 'Not Checked In'}
-                </span>
-              </div>
-              
-              <div className="flex justify-between items-center p-4 rounded-xl border border-gray-100 bg-gray-50">
-                <span className="font-bold text-gray-700">Payment Status</span>
-                <span className={`px-3 py-1 rounded-full text-sm font-bold ${result.paymentStatus === 'paid' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}`}>
-                  {result.paymentStatus === 'paid' ? '✓ Paid' : 'Unpaid / Pending Verification'}
-                </span>
-              </div>
-
-              {result.paymentStatus !== 'paid' && (
-                <div className="bg-orange-50 p-4 rounded-xl border border-orange-200 text-center mt-4">
-                  <p className="text-sm text-gray-700 mb-2">If you have paid, please ensure you sent your receipt to the HOD on WhatsApp.</p>
+        {results.length > 0 && (
+          <div className="space-y-6">
+            <h2 className="text-xl font-bold text-gray-800 text-center">Found {results.length} Registration(s)</h2>
+            {results.map((result, index) => (
+              <div key={index} className="bg-white rounded-2xl shadow-xl border-t-8 border-brand-purple overflow-hidden animate-fade-in-up">
+                <div className="p-6 border-b border-gray-100 bg-gray-50 text-center">
+                  <p className="text-sm text-gray-500 uppercase tracking-widest font-bold mb-1">Registered Name</p>
+                  <h2 className="text-2xl font-bold text-brand-purple">{result.fullName}</h2>
                 </div>
-              )}
-            </div>
+                
+                <div className="p-6 space-y-4">
+                  <div className="flex justify-between items-center p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <span className="font-bold text-gray-700">Attendance Status</span>
+                    <span className={`px-3 py-1 rounded-full text-sm font-bold ${result.attended ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}`}>
+                      {result.attended ? '✓ Attended' : 'Not Checked In'}
+                    </span>
+                  </div>
+                  
+                  <div className="flex justify-between items-center p-4 rounded-xl border border-gray-100 bg-gray-50">
+                    <span className="font-bold text-gray-700">Payment Status</span>
+                    <span className={`px-3 py-1 rounded-full text-sm font-bold ${result.paymentStatus === 'paid' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}`}>
+                      {result.paymentStatus === 'paid' ? '✓ Paid' : 'Unpaid / Pending'}
+                    </span>
+                  </div>
+
+                  {result.paymentStatus !== 'paid' && (
+                    <div className="bg-orange-50 p-4 rounded-xl border border-orange-200 text-center mt-4">
+                      <p className="text-sm text-gray-700 mb-2">If you have paid, please ensure you sent your receipt to the HOD on WhatsApp.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

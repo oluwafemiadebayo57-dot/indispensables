@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, where, doc, updateDoc, addDoc, deleteDoc } from 'firebase/firestore'; 
+import { collection, getDocs, query, where, doc, updateDoc, addDoc, deleteDoc, setDoc } from 'firebase/firestore'; 
 import { db } from '../../firebase/config';
 import AdminNav from '../../components/layout/AdminNav';
 import { sendEmail } from '../../utils/sendEmail'; 
@@ -41,7 +41,11 @@ export default function Registrations() {
     try {
       if (currentStatus) return; 
       const time = new Date().toISOString();
+      // Update Private
       await updateDoc(doc(db, 'registrations', id), { attended: true, checkInTime: time });
+      // Update Public
+      await updateDoc(doc(db, 'publicTickets', id), { attended: true });
+      
       setRegistrations(registrations.map(r => r.id === id ? { ...r, attended: true, checkInTime: time } : r));
     } catch (error) {
       console.error("Error updating attendance:", error);
@@ -50,7 +54,11 @@ export default function Registrations() {
 
   const handleMarkPaid = async (id) => {
     try {
+      // Update Private
       await updateDoc(doc(db, 'registrations', id), { paymentStatus: 'paid' });
+      // Update Public
+      await updateDoc(doc(db, 'publicTickets', id), { paymentStatus: 'paid' });
+
       setRegistrations(registrations.map(r => r.id === id ? { ...r, paymentStatus: 'paid' } : r));
     } catch (error) {
       console.error("Error marking as paid:", error);
@@ -61,6 +69,7 @@ export default function Registrations() {
     if (!window.confirm(`Are you sure you want to completely DELETE ${name}'s registration?`)) return;
     try {
       await deleteDoc(doc(db, 'registrations', id));
+      await deleteDoc(doc(db, 'publicTickets', id));
       setRegistrations(registrations.filter(r => r.id !== id));
     } catch (error) {
       alert("Failed to delete registration.");
@@ -72,7 +81,7 @@ export default function Registrations() {
     setWalkInBusy(true);
     try {
       const time = new Date().toISOString();
-      await addDoc(collection(db, 'registrations'), {
+      const docRef = await addDoc(collection(db, 'registrations'), {
         ...walkInData,
         eventId: selectedEventId,
         attended: true,
@@ -81,6 +90,16 @@ export default function Registrations() {
         createdAt: time,
         isWalkIn: true
       });
+
+      // Create Public Ticket for Walk-in
+      await setDoc(doc(db, 'publicTickets', docRef.id), {
+        fullName: walkInData.fullName,
+        phone: walkInData.phone.trim(),
+        eventId: selectedEventId,
+        paymentStatus: 'paid',
+        attended: true
+      });
+
       setShowWalkIn(false);
       setWalkInData({ fullName: '', phone: '', gender: '', parish: '', guardianName: '', guardianPhone: '', email: '' });
       fetchRegistrations();
@@ -218,6 +237,10 @@ export default function Registrations() {
 
             <button onClick={handleEmailUnpaid} disabled={!selectedEventId || totalUnpaid === 0 || isEmailingUnpaid} className="bg-yellow-500 text-white px-5 py-3 rounded-lg font-bold hover:bg-yellow-600 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
               {isEmailingUnpaid ? 'Sending...' : `💰 Email Unpaid (${totalUnpaid})`}
+            </button>
+
+            <button onClick={handleEmailAbsentees} disabled={!selectedEventId || totalAbsent === 0 || isEmailingAbsentees} className="bg-blue-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-blue-700 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
+              {isEmailingAbsentees ? 'Sending...' : `✉️ Email Absentees (${totalAbsent})`}
             </button>
 
             <button onClick={downloadCSV} disabled={registrations.length === 0} className="bg-green-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-green-700 transition disabled:opacity-50 whitespace-nowrap">
