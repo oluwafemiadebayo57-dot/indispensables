@@ -15,11 +15,12 @@ export default async function handler(req, res) {
 
   try {
     const data = await resend.emails.send({
-      from: 'The Indispensables <onboarding@resend.dev>', 
+      // THIS IS THE IMPORTANT CHANGE: Using your verified domain
+      from: 'The Indispensables <tickets@indispensableteens.com.ng>', 
       to: [to],
       subject: subject,
       html: html,
-      attachments: attachments || [] // <-- Pass attachments to Resend
+      attachments: attachments || []
     });
 
     res.status(200).json({ success: true, data });
