@@ -43,18 +43,23 @@ export default function EventDetail() {
     setErrorMsg('');
     
     try {
-      // 1. Check for duplicate registration
-      const q = query(
-        collection(db, 'registrations'),
-        where('eventId', '==', eventData.id),
-        where('phone', '==', formData.phone.trim()),
-        where('fullName', '==', formData.fullName.trim())
-      );
-      const existingSnap = await getDocs(q);
-      if (!existingSnap.empty) {
-        setErrorMsg("This exact name and phone number is already registered.");
-        setBusy(false);
-        return; 
+      // 1. Try to check for duplicates (Admins can do this, public users cannot due to security rules)
+      try {
+        const q = query(
+          collection(db, 'registrations'),
+          where('eventId', '==', eventData.id),
+          where('phone', '==', formData.phone.trim()),
+          where('fullName', '==', formData.fullName.trim())
+        );
+        const existingSnap = await getDocs(q);
+        if (!existingSnap.empty) {
+          setErrorMsg("This exact name and phone number is already registered.");
+          setBusy(false);
+          return; 
+        }
+      } catch (readError) {
+        // If the public user gets a permission error, we ignore it and let them register
+        console.log("Cannot check for duplicates (permission denied), proceeding to register.");
       }
 
       // 2. Calculate Fee
@@ -124,7 +129,7 @@ export default function EventDetail() {
 
     } catch (error) {
       console.error("Registration error:", error);
-      setErrorMsg(error.message || "Failed to submit registration. Please try again.");
+      setErrorMsg("Failed to submit registration. Please try again.");
     } finally {
       setBusy(false);
     }
