@@ -15,7 +15,6 @@ export default function FinanceAdmin() {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Form State (Only used by Presidency)
   const [formData, setFormData] = useState({
     type: 'income', amount: '', description: '', date: new Date().toISOString().split('T')[0]
   });
@@ -34,12 +33,10 @@ export default function FinanceAdmin() {
     setLoading(true);
     
     try {
-      // 1. Fetch Registrations
       const regQ = query(collection(db, 'registrations'), where('eventId', '==', selectedEventId));
       const regSnap = await getDocs(regQ);
       setRegistrations(regSnap.docs.map(doc => doc.data()));
 
-      // 2. Fetch Transactions (Expenses & Manual Income)
       const txQ = query(collection(db, 'transactions'), where('eventId', '==', selectedEventId));
       const txSnap = await getDocs(txQ);
       const txData = txSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -81,24 +78,26 @@ export default function FinanceAdmin() {
   };
 
   // --- CALCULATIONS ---
+  const selectedEvent = events.find(e => e.id === selectedEventId);
   
-  // 1. Money from Registrations
-  const totalExpected = registrations.reduce((sum, reg) => sum + (reg.feeAmount || 0), 0);
-  const totalCollected = registrations.filter(r => r.paymentStatus === 'paid').reduce((sum, reg) => sum + (reg.feeAmount || 0), 0);
+  // Calculate Expected: If feeAmount is missing, use the event's default fee
+  const totalExpected = registrations.reduce((sum, reg) => {
+    const fee = Number(reg.feeAmount) || (reg.isWorker ? Number(selectedEvent?.workerFee || 0) : Number(selectedEvent?.nonWorkerFee || 0));
+    return sum + fee;
+  }, 0);
   
-  // 2. Manual Transactions
+  // Calculate Collected: Only for those marked as paid
+  const totalCollected = registrations.filter(r => r.paymentStatus === 'paid').reduce((sum, reg) => {
+    const fee = Number(reg.feeAmount) || (reg.isWorker ? Number(selectedEvent?.workerFee || 0) : Number(selectedEvent?.nonWorkerFee || 0));
+    return sum + fee;
+  }, 0);
+  
   const manualIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
   const totalExpenses = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
   
-  // 3. Strict Separation for Coordinator
-  // Coordinators only see Registration Money. Presidency sees Registration + Manual Income.
   const displayIncome = isCoordinator ? totalCollected : (totalCollected + manualIncome);
-  
-  // Coordinators see (Registration - Expenses). Presidency sees (Total Income - Expenses).
   const netBalance = displayIncome - totalExpenses;
 
-  // 4. Transaction List Filtering
-  // Coordinators ONLY see expenses. Presidency sees everything.
   const displayedTransactions = isCoordinator 
     ? transactions.filter(t => t.type === 'expense') 
     : transactions;
@@ -129,7 +128,6 @@ export default function FinanceAdmin() {
           <p className="text-center font-bold text-brand-purple py-10">Loading...</p>
         ) : (
           <>
-            {/* DASHBOARD STATS */}
             <div className={`grid grid-cols-2 ${isCoordinator ? 'md:grid-cols-3' : 'md:grid-cols-4'} gap-4 mb-8`}>
               
               <div className="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-brand-purple">
@@ -144,7 +142,6 @@ export default function FinanceAdmin() {
                 <p className="text-xs text-gray-400 mt-1">{registrations.filter(r => r.paymentStatus === 'paid').length} marked paid</p>
               </div>
               
-              {/* HIDDEN FOR COORDINATORS */}
               {!isCoordinator && (
                 <div className="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-blue-500">
                   <p className="text-xs text-gray-500 font-bold uppercase mb-1">Extra Income</p>
@@ -160,7 +157,6 @@ export default function FinanceAdmin() {
               </div>
             </div>
 
-            {/* NET BALANCE */}
             <div className="bg-brand-purple text-white p-6 rounded-2xl shadow-lg mb-8 flex justify-between items-center">
               <div>
                 <p className="text-brand-orange font-bold uppercase tracking-wider text-sm mb-1">
@@ -173,7 +169,6 @@ export default function FinanceAdmin() {
 
             <div className={`grid ${isCoordinator ? 'grid-cols-1' : 'md:grid-cols-3'} gap-8`}>
               
-              {/* ADD TRANSACTION FORM (HIDDEN FOR COORDINATORS) */}
               {!isCoordinator && (
                 <div className="md:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
                   <h2 className="text-xl font-bold text-brand-purple mb-4">Record Transaction</h2>
@@ -190,7 +185,6 @@ export default function FinanceAdmin() {
                 </div>
               )}
 
-              {/* TRANSACTION LIST */}
               <div className={`${isCoordinator ? 'col-span-1' : 'md:col-span-2'} bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden`}>
                 <div className="p-4 bg-gray-50 border-b border-gray-100 flex justify-between items-center">
                   <h2 className="font-bold text-gray-700">{isCoordinator ? 'Event Expenses Breakdown' : 'Manual Transactions'}</h2>
@@ -209,7 +203,6 @@ export default function FinanceAdmin() {
                           <span className={`font-bold ${tx.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
                             {tx.type === 'income' ? '+' : '-'} ₦{tx.amount.toLocaleString()}
                           </span>
-                          {/* ONLY PRESIDENCY CAN DELETE */}
                           {!isCoordinator && (
                             <button onClick={() => handleDeleteTransaction(tx.id)} className="text-gray-400 hover:text-red-500 transition">
                               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>

@@ -58,6 +58,16 @@ export default function Registrations() {
     }
   };
 
+  const handleDelete = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to completely DELETE ${name}'s registration? This cannot be undone.`)) return;
+    try {
+      await deleteDoc(doc(db, 'registrations', id));
+      setRegistrations(registrations.filter(r => r.id !== id));
+    } catch (error) {
+      alert("Failed to delete registration.");
+    }
+  };
+
   const handleWalkInSubmit = async (e) => {
     e.preventDefault();
     setWalkInBusy(true);
@@ -68,7 +78,7 @@ export default function Registrations() {
         eventId: selectedEventId,
         attended: true,
         checkInTime: time,
-        paymentStatus: 'paid', // Assuming walk-ins pay at the door
+        paymentStatus: 'paid', 
         createdAt: time,
         isWalkIn: true
       });
@@ -79,16 +89,6 @@ export default function Registrations() {
       alert("Failed to register walk-in: " + error.message);
     } finally {
       setWalkInBusy(false);
-    }
-  };
-
-  const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to completely DELETE ${name}'s registration?`)) return;
-    try {
-      await deleteDoc(doc(db, 'registrations', id));
-      setRegistrations(registrations.filter(r => r.id !== id));
-    } catch (error) {
-      alert("Failed to delete registration.");
     }
   };
 
@@ -206,13 +206,9 @@ export default function Registrations() {
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredRegs.map((reg) => (
-                <div key={reg.id} className={`bg-white p-5 rounded-2xl shadow-sm border-l-4 transition-all relative group ${reg.attended ? 'border-green-500 bg-green-50/20' : 'border-brand-orange'}`}>
+                <div key={reg.id} className={`bg-white p-5 rounded-2xl shadow-sm border-l-4 transition-all ${reg.attended ? 'border-green-500 bg-green-50/20' : 'border-brand-orange'}`}>
                   
-                  <button onClick={() => handleDelete(reg.id, reg.fullName)} className="absolute top-4 right-4 text-gray-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100" title="Delete">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                  </button>
-
-                  <div className="flex justify-between items-start mb-3 pr-6">
+                  <div className="flex justify-between items-start mb-3">
                     <div>
                       <h3 className="font-bold text-gray-800 text-lg">{reg.fullName}</h3>
                       <p className="text-sm text-gray-500">📞 {reg.phone}</p>
@@ -247,6 +243,9 @@ export default function Registrations() {
                         Mark Paid
                       </button>
                     )}
+                    <button onClick={() => handleDelete(reg.id, reg.fullName)} className="bg-red-50 text-red-500 px-3 py-2.5 rounded-lg font-bold text-sm hover:bg-red-100 transition-colors" title="Delete">
+                      🗑️
+                    </button>
                   </div>
                 </div>
               ))}
