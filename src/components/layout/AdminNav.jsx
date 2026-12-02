@@ -3,36 +3,46 @@ import { useAuth } from '../../hooks/useAuth';
 
 export default function AdminNav() {
   const { user } = useAuth();
-  const isPresidency = user?.role === 'presidency';
-  const isCoordinator = user?.role === 'coordinator';
+  const role = user?.role;
+  const dept = user?.departmentId;
 
   const allLinks = [
-    { to: '/admin', label: 'Overview', end: true, presidencyOnly: true },
-    { to: '/admin/events', label: 'Manage Events', presidencyOnly: true },
-    { to: '/admin/plans', label: 'Event Plans', presidencyOnly: false }, 
-    { to: '/admin/finance', label: 'Finance', presidencyOnly: false }, 
-    { to: '/admin/reports', label: 'Reports', presidencyOnly: false }, 
-    { to: '/admin/complaints', label: 'Complaints', presidencyOnly: true },
-    { to: '/admin/partners', label: 'Partners', presidencyOnly: true },
-    { to: '/admin/registrations', label: 'Registrations', presidencyOnly: false }, 
-    { to: '/admin/biodata', label: 'Bio-Data', presidencyOnly: false }, 
-    { to: '/admin/executives', label: 'Executives', presidencyOnly: true },
-    { to: '/admin/departments', label: 'Departments', presidencyOnly: true },
-    { to: '/admin/content', label: 'Edit History', presidencyOnly: true },
+    // Presidency Only
+    { to: '/admin', label: 'Overview', end: true, roles: ['presidency'] },
+    { to: '/admin/events', label: 'Manage Events', roles: ['presidency'] },
+    { to: '/admin/complaints', label: 'Complaints', roles: ['presidency'] },
+    { to: '/admin/partners', label: 'Partners', roles: ['presidency'] },
+    { to: '/admin/executives', label: 'Executives', roles: ['presidency'] },
+    { to: '/admin/departments', label: 'Departments', roles: ['presidency'] },
+    { to: '/admin/content', label: 'Edit History', roles: ['presidency'] },
+    
+    // Presidency & Coordinator
+    { to: '/admin/plans', label: 'Event Plans', roles: ['presidency', 'coordinator'] }, 
+    { to: '/admin/finance', label: 'Finance', roles: ['presidency', 'coordinator'] }, 
+    { to: '/admin/reports', label: 'Reports', roles: ['presidency', 'coordinator'] }, 
+    
+    // Shared Admin (Registrations & Bio-Data)
+    { to: '/admin/registrations', label: 'Registrations', roles: ['presidency', 'coordinator', 'reg_admin', 'executive'], deptRestrict: ['Registration'] }, 
+    { to: '/admin/biodata', label: 'Bio-Data', roles: ['presidency', 'coordinator', 'reg_admin', 'executive'], deptRestrict: ['Registration'] },
+    
+    // Prayer Requests (Presidency & Prayer HOD)
+    { to: '/admin/prayer-requests', label: 'Prayer Requests', roles: ['presidency', 'executive'], deptRestrict: ['Prayer'] },
   ];
 
   const linksToShow = allLinks.filter(link => {
-    if (isPresidency) return true; 
-    if (isCoordinator) return !link.presidencyOnly; 
-    return !link.presidencyOnly; 
+    // 1. Check if role is allowed
+    if (!link.roles.includes(role)) return false;
+    
+    // 2. If it has a deptRestrict, check department
+    if (link.deptRestrict && role === 'executive' && !link.deptRestrict.includes(dept)) {
+      return false;
+    }
+    
+    return true;
   });
 
   return (
     <div className="bg-gray-100 border-b border-gray-200 mb-8 sticky top-[72px] z-30 shadow-sm w-full">
-      {/* 
-        This container allows ONLY the navigation to scroll on mobile. 
-        The scrollbar is hidden for a cleaner look.
-      */}
       <div className="max-w-7xl mx-auto overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:'none'] [scrollbar-width:'none']">
         <nav className="flex gap-6 py-4 px-4 min-w-max">
           {linksToShow.map((link) => (
