@@ -66,10 +66,21 @@ export default function EventsAdmin() {
     setBusy(true);
     try {
       let flyerUrl = existingFlyerUrl;
-      if (flyer) flyerUrl = await uploadToImgBB(flyer);
+      // Only upload if a NEW flyer was selected
+      if (flyer) {
+        flyerUrl = await uploadToImgBB(flyer);
+      }
 
       const slug = formData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      const payload = { ...formData, slug, flyerUrl };
+      
+      // Ensure numbers are saved as numbers, not strings
+      const payload = { 
+        ...formData, 
+        workerFee: formData.workerFee ? Number(formData.workerFee) : 0,
+        nonWorkerFee: formData.nonWorkerFee ? Number(formData.nonWorkerFee) : 0,
+        slug, 
+        flyerUrl 
+      };
 
       if (editId) {
         await updateDoc(doc(db, 'events', editId), payload);
@@ -117,7 +128,7 @@ export default function EventsAdmin() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Display Text *</label>
-                <input required type="text" value={formData.displayDate} onChange={e => setFormData({...formData, displayDate: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-brand-purple focus:outline-none" placeholder="e.g. Dec 29 - 30, 2026" />
+                <input required type="text" value={formData.displayDate} onChange={e => setFormData({...formData, displayDate: e.target.value})} className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-brand-purple focus:outline-none" />
               </div>
             </div>
 
@@ -135,6 +146,7 @@ export default function EventsAdmin() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Event Flyer {editId && <span className="text-gray-400 font-normal text-xs">(Leave blank to keep current)</span>}</label>
                 <input type="file" accept="image/*" onChange={e => setFlyer(e.target.files[0])} className="w-full border border-gray-300 rounded-lg p-2 bg-gray-50 text-sm" />
+                {existingFlyerUrl && !flyer && <p className="text-xs text-green-600 mt-1">Current flyer is saved.</p>}
               </div>
               <div className="flex items-center gap-3 bg-brand-purple/5 p-3 rounded-lg">
                 <input type="checkbox" checked={formData.isRegistrationOpen} onChange={e => setFormData({...formData, isRegistrationOpen: e.target.checked})} className="w-5 h-5 accent-brand-purple" />
@@ -197,7 +209,7 @@ export default function EventsAdmin() {
                         <span className={`text-xs font-bold px-2 py-1 rounded ${event.isRegistrationOpen ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                           {event.isRegistrationOpen ? 'Open' : 'Closed'}
                         </span>
-                        {event.nonWorkerFee && (
+                        {event.nonWorkerFee > 0 && (
                           <span className="text-xs font-bold px-2 py-1 rounded bg-brand-orange/10 text-brand-orange">
                             Teen: ₦{event.nonWorkerFee} | Worker: ₦{event.workerFee}
                           </span>

@@ -43,7 +43,7 @@ export default function EventDetail() {
     setErrorMsg('');
     
     try {
-      // 1. Try to check for duplicates (Admins can do this, public users cannot due to security rules)
+      // 1. Duplicate check
       try {
         const q = query(
           collection(db, 'registrations'),
@@ -58,15 +58,14 @@ export default function EventDetail() {
           return; 
         }
       } catch (readError) {
-        // If the public user gets a permission error, we ignore it and let them register
-        console.log("Cannot check for duplicates (permission denied), proceeding to register.");
+        console.log("Skipping duplicate check (public user).");
       }
 
-      // 2. Calculate Fee
+      // 2. Calculate Fee (Fallback to 0 if undefined)
       const isWorkerBoolean = formData.isWorker === 'true';
       const feeAmount = isWorkerBoolean ? Number(eventData.workerFee || 0) : Number(eventData.nonWorkerFee || 0);
 
-      // 3. Save to Firestore
+      // 3. Save
       const docRef = await addDoc(collection(db, 'registrations'), {
         ...formData,
         isWorker: isWorkerBoolean,
@@ -82,11 +81,11 @@ export default function EventDetail() {
       const newRegId = docRef.id;
       setRegId(newRegId);
       
-      // 4. Show Success Screen Immediately (Registration is saved!)
+      // 4. Show Success Screen
       setSubmitted(true);
       window.scrollTo(0, 0);
 
-      // 5. Try to Send Email (If this fails, it won't crash the registration)
+      // 5. Try to Send Email
       try {
         setEmailStatus('Sending ticket to your email...');
         const ticketBase64 = getTicketBase64({ id: newRegId, ...formData }, eventData);
@@ -94,15 +93,15 @@ export default function EventDetail() {
         let paymentHtml = '';
         if (feeAmount > 0) {
           paymentHtml = `
-            <div style="background-color: #fff3e0; padding: 15px; border-radius: 8px; margin-top: 20px; text-align: left;">
+            <div style="background-color: #fff3e0; padding: 20px; border-radius: 8px; margin-top: 20px; text-align: left; border-left: 4px solid #F28C28;">
               <h3 style="color: #F28C28; margin-top: 0;">Action Required: Payment</h3>
-              <p>Please pay the registration fee of <strong>₦${feeAmount.toLocaleString()}</strong> to:</p>
-              <ul style="list-style: none; padding: 0;">
+              <p>Please pay your registration fee of <strong>₦${feeAmount.toLocaleString()}</strong> to:</p>
+              <ul style="list-style: none; padding: 0; margin-bottom: 15px;">
                 <li><strong>Bank:</strong> ${eventData.bankName}</li>
                 <li><strong>Account No:</strong> ${eventData.accountNumber}</li>
                 <li><strong>Account Name:</strong> ${eventData.accountName}</li>
               </ul>
-              <p>After paying, send your receipt on WhatsApp to <strong>${eventData.receiptWhatsApp}</strong> to confirm your payment.</p>
+              <p><strong>IMPORTANT:</strong> After paying, send your receipt screenshot on WhatsApp to <strong>${eventData.receiptWhatsApp}</strong> to confirm your payment.</p>
             </div>
           `;
         }
@@ -114,8 +113,10 @@ export default function EventDetail() {
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; text-align: center;">
               <h2 style="color: #6B2D91;">Registration Confirmed!</h2>
               <p>Hi <strong>${formData.fullName}</strong>,</p>
-              <p>You are officially registered for <strong>${eventData.title}</strong> as a ${isWorkerBoolean ? 'Worker' : 'Teen'}.</p>
+              <p>You are officially registered for <strong>${eventData.title}</strong> as a <strong>${isWorkerBoolean ? 'Worker' : 'Teen'}</strong>.</p>
               ${paymentHtml}
+              <br/>
+              <p>See you there!</p>
             </div>
           `,
           attachments: [{ filename: `Ticket-${formData.fullName.replace(/\s+/g, '-')}.pdf`, content: ticketBase64 }]
@@ -123,7 +124,7 @@ export default function EventDetail() {
         
         setEmailStatus('Ticket sent to your email!');
       } catch (emailError) {
-        console.error("Email failed but registration succeeded:", emailError);
+        console.error("Email failed:", emailError);
         setEmailStatus('Registration saved! But we could not email your ticket. Please download it below.');
       }
 
@@ -178,7 +179,7 @@ export default function EventDetail() {
           {feeAmount > 0 && eventData.accountNumber && (
             <div className="bg-orange-50 border border-orange-200 rounded-2xl p-6 mb-8 text-left">
               <h3 className="font-bold text-brand-orange text-lg mb-2">Action Required: Payment</h3>
-              <p className="text-sm text-gray-700 mb-4">Please pay the fee of <strong>₦{feeAmount.toLocaleString()}</strong> to:</p>
+              <p className="text-sm text-gray-700 mb-4">Please pay your fee of <strong>₦{feeAmount.toLocaleString()}</strong> to:</p>
               <div className="bg-white p-4 rounded-lg border border-orange-100 space-y-1 mb-4">
                 <p><span className="text-gray-500 text-sm">Bank:</span> <strong>{eventData.bankName}</strong></p>
                 <p><span className="text-gray-500 text-sm">Acct No:</span> <strong className="text-lg tracking-wider">{eventData.accountNumber}</strong></p>

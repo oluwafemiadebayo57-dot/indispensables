@@ -10,7 +10,8 @@ export default function Registrations() {
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [isEmailing, setIsEmailing] = useState(false);
+  const [isEmailingAbsentees, setIsEmailingAbsentees] = useState(false);
+  const [isEmailingUnpaid, setIsEmailingUnpaid] = useState(false);
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [walkInData, setWalkInData] = useState({ fullName: '', phone: '', gender: '', parish: '', guardianName: '', guardianPhone: '', email: '' });
   const [walkInBusy, setWalkInBusy] = useState(false);
@@ -34,9 +35,7 @@ export default function Registrations() {
     setLoading(false);
   };
 
-  useEffect(() => {
-    fetchRegistrations();
-  }, [selectedEventId]);
+  useEffect(() => { fetchRegistrations(); }, [selectedEventId]);
 
   const handleCheckIn = async (id, currentStatus) => {
     try {
@@ -59,7 +58,7 @@ export default function Registrations() {
   };
 
   const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to completely DELETE ${name}'s registration? This cannot be undone.`)) return;
+    if (!window.confirm(`Are you sure you want to completely DELETE ${name}'s registration?`)) return;
     try {
       await deleteDoc(doc(db, 'registrations', id));
       setRegistrations(registrations.filter(r => r.id !== id));
@@ -92,6 +91,55 @@ export default function Registrations() {
     }
   };
 
+  const handleEmailUnpaid = async () => {
+    const eventObj = events.find(e => e.id === selectedEventId);
+    const unpaid = registrations.filter(r => r.paymentStatus !== 'paid' && r.email);
+    
+    if (unpaid.length === 0) {
+      alert("Everyone has paid or there are no emails available.");
+      return;
+    }
+    if (!window.confirm(`Send a payment reminder email to ${unpaid.length} people?`)) return;
+
+    setIsEmailingUnpaid(true);
+    try {
+      for (const person of unpaid) {
+        const fee = Number(person.feeAmount) || (person.isWorker ? Number(eventObj?.workerFee || 0) : Number(eventObj?.nonWorkerFee || 0));
+        
+        await sendEmail({
+          to: person.email,
+          subject: `Action Required: Payment for ${eventObj.title}`,
+          html: `
+            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+              <h2 style="color: #6B2D91;">Payment Reminder</h2>
+              <p>Hi <strong>${person.fullName}</strong>,</p>
+              <p>We noticed you registered for <strong>${eventObj.title}</strong> as a <strong>${person.isWorker ? 'Worker' : 'Teen'}</strong>, but we haven't received your payment yet.</p>
+              
+              <div style="background-color: #fff3e0; padding: 20px; border-radius: 8px; margin-top: 20px; border-left: 4px solid #F28C28;">
+                <h3 style="color: #F28C28; margin-top: 0;">Amount Due: ₦${fee.toLocaleString()}</h3>
+                <p>Please pay to:</p>
+                <ul style="list-style: none; padding: 0;">
+                  <li><strong>Bank:</strong> ${eventObj.bankName}</li>
+                  <li><strong>Account No:</strong> ${eventObj.accountNumber}</li>
+                  <li><strong>Account Name:</strong> ${eventObj.accountName}</li>
+                </ul>
+                <p><strong>IMPORTANT:</strong> After paying, send your receipt screenshot on WhatsApp to <strong>${eventObj.receiptWhatsApp}</strong> to confirm your payment.</p>
+              </div>
+              <br/>
+              <p>Thank you,</p>
+              <p>The Indispensables Team</p>
+            </div>
+          `
+        });
+      }
+      alert(`Successfully sent payment reminders to ${unpaid.length} people.`);
+    } catch (error) {
+      alert("An error occurred while sending emails.");
+    } finally {
+      setIsEmailingUnpaid(false);
+    }
+  };
+
   const handleEmailAbsentees = async () => {
     const absentees = registrations.filter(r => !r.attended && r.email);
     if (absentees.length === 0) {
@@ -100,7 +148,7 @@ export default function Registrations() {
     }
     if (!window.confirm(`Send a follow-up email to ${absentees.length} absentees?`)) return;
 
-    setIsEmailing(true);
+    setIsEmailingAbsentees(true);
     const eventName = events.find(e => e.id === selectedEventId)?.title || "our recent event";
 
     try {
@@ -108,22 +156,14 @@ export default function Registrations() {
         await sendEmail({
           to: person.email,
           subject: `We missed you at ${eventName}!`,
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
-              <h2 style="color: #6B2D91;">RCCG Ondo Province 11 Teen Affairs</h2>
-              <p>Hi <strong>${person.fullName}</strong>,</p>
-              <p>We noticed you registered for <strong>${eventName}</strong> but couldn't make it. We missed having you there!</p>
-              <p>If you need prayer or just want to talk, please reply to this email or reach out to your parish teen coordinator.</p>
-              <p>We hope to see you at our next event!</p>
-            </div>
-          `
+          html: `<div style="font-family: sans-serif;"><h2 style="color: #6B2D91;">RCCG Ondo Province 11</h2><p>Hi <strong>${person.fullName}</strong>,</p><p>We noticed you registered for <strong>${eventName}</strong> but couldn't make it. We missed having you there!</p></div>`
         });
       }
       alert(`Successfully sent follow-up emails to ${absentees.length} absentees.`);
     } catch (error) {
       alert("An error occurred while sending emails.");
     } finally {
-      setIsEmailing(false);
+      setIsEmailingAbsentees(false);
     }
   };
 
@@ -152,6 +192,7 @@ export default function Registrations() {
   const totalReg = registrations.length;
   const totalAttended = registrations.filter(r => r.attended).length;
   const totalAbsent = totalReg - totalAttended;
+  const totalUnpaid = registrations.filter(r => r.paymentStatus !== 'paid').length;
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20 relative">
@@ -175,8 +216,8 @@ export default function Registrations() {
               + Walk-In
             </button>
 
-            <button onClick={handleEmailAbsentees} disabled={!selectedEventId || totalAbsent === 0 || isEmailing} className="bg-blue-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-blue-700 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
-              {isEmailing ? 'Sending...' : `✉️ Email Absentees (${totalAbsent})`}
+            <button onClick={handleEmailUnpaid} disabled={!selectedEventId || totalUnpaid === 0 || isEmailingUnpaid} className="bg-yellow-500 text-white px-5 py-3 rounded-lg font-bold hover:bg-yellow-600 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
+              {isEmailingUnpaid ? 'Sending...' : `💰 Email Unpaid (${totalUnpaid})`}
             </button>
 
             <button onClick={downloadCSV} disabled={registrations.length === 0} className="bg-green-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-green-700 transition disabled:opacity-50 whitespace-nowrap">
@@ -200,7 +241,7 @@ export default function Registrations() {
                 <div className="w-px h-8 bg-gray-200"></div>
                 <div className="text-center"><p className="text-xs text-green-600 font-bold uppercase">Attended</p><p className="text-xl font-bold text-green-600">{totalAttended}</p></div>
                 <div className="w-px h-8 bg-gray-200"></div>
-                <div className="text-center"><p className="text-xs text-red-500 font-bold uppercase">Absent</p><p className="text-xl font-bold text-red-500">{totalAbsent}</p></div>
+                <div className="text-center"><p className="text-xs text-red-500 font-bold uppercase">Unpaid</p><p className="text-xl font-bold text-red-500">{totalUnpaid}</p></div>
               </div>
             </div>
 
