@@ -43,6 +43,7 @@ export default function EventDetail() {
     setErrorMsg('');
     
     try {
+      // 1. Check for duplicate registration
       const q = query(
         collection(db, 'registrations'),
         where('eventId', '==', eventData.id),
@@ -56,9 +57,11 @@ export default function EventDetail() {
         return; 
       }
 
+      // 2. Calculate Fee
       const isWorkerBoolean = formData.isWorker === 'true';
       const feeAmount = isWorkerBoolean ? Number(eventData.workerFee || 0) : Number(eventData.nonWorkerFee || 0);
 
+      // 3. Save to Firestore
       const docRef = await addDoc(collection(db, 'registrations'), {
         ...formData,
         isWorker: isWorkerBoolean,
@@ -73,43 +76,55 @@ export default function EventDetail() {
       
       const newRegId = docRef.id;
       setRegId(newRegId);
-      const ticketBase64 = getTicketBase64({ id: newRegId, ...formData }, eventData);
-
-      let paymentHtml = '';
-      if (feeAmount > 0) {
-        paymentHtml = `
-          <div style="background-color: #fff3e0; padding: 15px; border-radius: 8px; margin-top: 20px; text-align: left;">
-            <h3 style="color: #F28C28; margin-top: 0;">Action Required: Payment</h3>
-            <p>Please pay the registration fee of <strong>₦${feeAmount.toLocaleString()}</strong> to:</p>
-            <ul style="list-style: none; padding: 0;">
-              <li><strong>Bank:</strong> ${eventData.bankName}</li>
-              <li><strong>Account No:</strong> ${eventData.accountNumber}</li>
-              <li><strong>Account Name:</strong> ${eventData.accountName}</li>
-            </ul>
-            <p>After paying, send your receipt on WhatsApp to <strong>${eventData.receiptWhatsApp}</strong> to confirm your payment.</p>
-          </div>
-        `;
-      }
-
-      setEmailStatus('Sending ticket to your email...');
-      await sendEmail({
-        to: formData.email,
-        subject: `Your E-Ticket for ${eventData.title}`,
-        html: `
-          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; text-align: center;">
-            <h2 style="color: #6B2D91;">Registration Confirmed!</h2>
-            <p>Hi <strong>${formData.fullName}</strong>,</p>
-            <p>You are officially registered for <strong>${eventData.title}</strong> as a ${isWorkerBoolean ? 'Worker' : 'Teen'}.</p>
-            ${paymentHtml}
-          </div>
-        `,
-        attachments: [{ filename: `Ticket-${formData.fullName.replace(/\s+/g, '-')}.pdf`, content: ticketBase64 }]
-      });
-      setEmailStatus('Ticket sent to your email!');
+      
+      // 4. Show Success Screen Immediately (Registration is saved!)
       setSubmitted(true);
       window.scrollTo(0, 0);
+
+      // 5. Try to Send Email (If this fails, it won't crash the registration)
+      try {
+        setEmailStatus('Sending ticket to your email...');
+        const ticketBase64 = getTicketBase64({ id: newRegId, ...formData }, eventData);
+
+        let paymentHtml = '';
+        if (feeAmount > 0) {
+          paymentHtml = `
+            <div style="background-color: #fff3e0; padding: 15px; border-radius: 8px; margin-top: 20px; text-align: left;">
+              <h3 style="color: #F28C28; margin-top: 0;">Action Required: Payment</h3>
+              <p>Please pay the registration fee of <strong>₦${feeAmount.toLocaleString()}</strong> to:</p>
+              <ul style="list-style: none; padding: 0;">
+                <li><strong>Bank:</strong> ${eventData.bankName}</li>
+                <li><strong>Account No:</strong> ${eventData.accountNumber}</li>
+                <li><strong>Account Name:</strong> ${eventData.accountName}</li>
+              </ul>
+              <p>After paying, send your receipt on WhatsApp to <strong>${eventData.receiptWhatsApp}</strong> to confirm your payment.</p>
+            </div>
+          `;
+        }
+
+        await sendEmail({
+          to: formData.email,
+          subject: `Your E-Ticket for ${eventData.title}`,
+          html: `
+            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; text-align: center;">
+              <h2 style="color: #6B2D91;">Registration Confirmed!</h2>
+              <p>Hi <strong>${formData.fullName}</strong>,</p>
+              <p>You are officially registered for <strong>${eventData.title}</strong> as a ${isWorkerBoolean ? 'Worker' : 'Teen'}.</p>
+              ${paymentHtml}
+            </div>
+          `,
+          attachments: [{ filename: `Ticket-${formData.fullName.replace(/\s+/g, '-')}.pdf`, content: ticketBase64 }]
+        });
+        
+        setEmailStatus('Ticket sent to your email!');
+      } catch (emailError) {
+        console.error("Email failed but registration succeeded:", emailError);
+        setEmailStatus('Registration saved! But we could not email your ticket. Please download it below.');
+      }
+
     } catch (error) {
-      setErrorMsg("Failed to submit registration.");
+      console.error("Registration error:", error);
+      setErrorMsg(error.message || "Failed to submit registration. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -148,7 +163,12 @@ export default function EventDetail() {
           <p className="text-gray-600 mb-4">
             Thank you, <strong>{formData.fullName}</strong>. You are registered for <strong>{eventData.title}</strong> as a <strong>{isWorkerBoolean ? 'Worker' : 'Teen'}</strong>.
           </p>
-          {emailStatus && <p className="text-sm font-bold text-brand-purple mb-6 bg-brand-purple/5 p-3 rounded-lg">{emailStatus}</p>}
+          
+          {emailStatus && (
+            <p className="text-sm font-bold text-brand-purple mb-6 bg-brand-purple/5 p-3 rounded-lg">
+              {emailStatus}
+            </p>
+          )}
 
           {feeAmount > 0 && eventData.accountNumber && (
             <div className="bg-orange-50 border border-orange-200 rounded-2xl p-6 mb-8 text-left">
@@ -166,12 +186,14 @@ export default function EventDetail() {
               )}
             </div>
           )}
+          
           <div className="bg-brand-purple/5 border border-brand-purple/20 rounded-2xl p-6 mb-8">
             <h3 className="font-bold text-brand-purple mb-2">Your E-Ticket</h3>
             <button onClick={() => generateTicketPDF({ id: regId, ...formData }, eventData)} className="w-full bg-brand-purple text-white py-3 rounded-xl font-bold hover:bg-brand-purple/90 transition shadow-md">
               Download E-Ticket
             </button>
           </div>
+          
           <Link to="/" className="text-brand-orange font-bold hover:underline">Return to Home</Link>
         </div>
       </div>
@@ -214,6 +236,7 @@ export default function EventDetail() {
               <>
                 <h2 className="text-2xl font-bold text-brand-purple mb-2">Teen Registration Form</h2>
                 <p className="text-gray-500 mb-8">Please fill out this bio-data form accurately.</p>
+                
                 {errorMsg && <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-xl font-medium">⚠️ {errorMsg}</div>}
 
                 <form onSubmit={handleSubmit} className="space-y-6">
