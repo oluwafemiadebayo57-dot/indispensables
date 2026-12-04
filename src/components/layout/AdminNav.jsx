@@ -25,19 +25,16 @@ export default function AdminNav() {
     { to: '/admin/registrations', label: 'Registrations', roles: ['presidency', 'coordinator', 'reg_admin', 'executive'], deptRestrict: ['Registration'] }, 
     { to: '/admin/biodata', label: 'Bio-Data', roles: ['presidency', 'coordinator', 'reg_admin', 'executive'], deptRestrict: ['Registration'] },
     
-    // Prayer Requests (Presidency & Prayer HOD)
-    { to: '/admin/prayer-requests', label: 'Prayer Requests', roles: ['presidency', 'executive'], deptRestrict: ['Prayer'] },
+    // Prayer Requests
+    { to: '/admin/prayer-requests', label: 'Prayer', roles: ['presidency', 'executive'], deptRestrict: ['Prayer'] },
+
+    // Medical (NEW)
+    { to: '/admin/medical', label: 'Medical Info', roles: ['presidency', 'executive'], deptRestrict: ['Medical', 'Health', 'Medical Team'] },
   ];
 
   const linksToShow = allLinks.filter(link => {
-    // 1. Check if role is allowed
     if (!link.roles.includes(role)) return false;
-    
-    // 2. If it has a deptRestrict, check department
-    if (link.deptRestrict && role === 'executive' && !link.deptRestrict.includes(dept)) {
-      return false;
-    }
-    
+    if (link.deptRestrict && role === 'executive' && !link.deptRestrict.includes(dept)) return false;
     return true;
   });
 

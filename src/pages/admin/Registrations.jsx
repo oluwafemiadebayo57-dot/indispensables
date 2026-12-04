@@ -12,7 +12,7 @@ export default function Registrations() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isEmailingAbsentees, setIsEmailingAbsentees] = useState(false);
   const [isEmailingUnpaid, setIsEmailingUnpaid] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false); // NEW
+  const [isSyncing, setIsSyncing] = useState(false);
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [walkInData, setWalkInData] = useState({ fullName: '', phone: '', gender: '', parish: '', guardianName: '', guardianPhone: '', email: '' });
   const [walkInBusy, setWalkInBusy] = useState(false);
@@ -38,25 +38,32 @@ export default function Registrations() {
 
   useEffect(() => { fetchRegistrations(); }, [selectedEventId]);
 
+  // UPDATED: Toggle Check-In
   const handleCheckIn = async (id, currentStatus) => {
     try {
-      if (currentStatus) return; 
-      const time = new Date().toISOString();
-      await updateDoc(doc(db, 'registrations', id), { attended: true, checkInTime: time });
-      await updateDoc(doc(db, 'publicTickets', id), { attended: true }).catch(() => {});
-      setRegistrations(registrations.map(r => r.id === id ? { ...r, attended: true, checkInTime: time } : r));
+      const newStatus = !currentStatus; 
+      const time = newStatus ? new Date().toISOString() : null;
+      
+      await updateDoc(doc(db, 'registrations', id), { attended: newStatus, checkInTime: time });
+      await updateDoc(doc(db, 'publicTickets', id), { attended: newStatus }).catch(() => {});
+      
+      setRegistrations(registrations.map(r => r.id === id ? { ...r, attended: newStatus, checkInTime: time } : r));
     } catch (error) {
       console.error("Error updating attendance:", error);
     }
   };
 
-  const handleMarkPaid = async (id) => {
+  // UPDATED: Toggle Paid
+  const handleMarkPaid = async (id, currentStatus) => {
     try {
-      await updateDoc(doc(db, 'registrations', id), { paymentStatus: 'paid' });
-      await updateDoc(doc(db, 'publicTickets', id), { paymentStatus: 'paid' }).catch(() => {});
-      setRegistrations(registrations.map(r => r.id === id ? { ...r, paymentStatus: 'paid' } : r));
+      const newStatus = currentStatus === 'paid' ? 'unpaid' : 'paid';
+      
+      await updateDoc(doc(db, 'registrations', id), { paymentStatus: newStatus });
+      await updateDoc(doc(db, 'publicTickets', id), { paymentStatus: newStatus }).catch(() => {});
+      
+      setRegistrations(registrations.map(r => r.id === id ? { ...r, paymentStatus: newStatus } : r));
     } catch (error) {
-      console.error("Error marking as paid:", error);
+      console.error("Error updating payment:", error);
     }
   };
 
@@ -71,7 +78,6 @@ export default function Registrations() {
     }
   };
 
-  // NEW: SYNC FUNCTION
   const handleSyncTracking = async () => {
     if (!selectedEventId || registrations.length === 0) return;
     if (!window.confirm(`This will sync public tracking data for all ${registrations.length} people. Proceed?`)) return;
@@ -83,7 +89,6 @@ export default function Registrations() {
         const publicRef = doc(db, 'publicTickets', reg.id);
         const publicSnap = await getDoc(publicRef);
         
-        // If they don't have a public ticket, create one
         if (!publicSnap.exists()) {
           await setDoc(publicRef, {
             fullName: reg.fullName,
@@ -186,33 +191,6 @@ export default function Registrations() {
     }
   };
 
-  const handleEmailAbsentees = async () => {
-    const absentees = registrations.filter(r => !r.attended && r.email);
-    if (absentees.length === 0) {
-      alert("There are no absentees with valid emails to contact.");
-      return;
-    }
-    if (!window.confirm(`Send a follow-up email to ${absentees.length} absentees?`)) return;
-
-    setIsEmailingAbsentees(true);
-    const eventName = events.find(e => e.id === selectedEventId)?.title || "our recent event";
-
-    try {
-      for (const person of absentees) {
-        await sendEmail({
-          to: person.email,
-          subject: `We missed you at ${eventName}!`,
-          html: `<div style="font-family: sans-serif;"><h2 style="color: #6B2D91;">RCCG Ondo Province 11</h2><p>Hi <strong>${person.fullName}</strong>,</p><p>We noticed you registered for <strong>${eventName}</strong> but couldn't make it. We missed having you there!</p></div>`
-        });
-      }
-      alert(`Successfully sent follow-up emails to ${absentees.length} absentees.`);
-    } catch (error) {
-      alert("An error occurred while sending emails.");
-    } finally {
-      setIsEmailingAbsentees(false);
-    }
-  };
-
   const downloadCSV = () => {
     if (registrations.length === 0) return;
     const headers = ['fullName', 'gender', 'phone', 'email', 'parish', 'guardianName', 'guardianPhone', 'paymentStatus', 'attended', 'checkInTime'];
@@ -262,7 +240,6 @@ export default function Registrations() {
               + Walk-In
             </button>
 
-            {/* NEW SYNC BUTTON */}
             <button onClick={handleSyncTracking} disabled={!selectedEventId || registrations.length === 0 || isSyncing} className="bg-purple-600 text-white px-5 py-3 rounded-lg font-bold hover:bg-purple-700 transition disabled:opacity-50 whitespace-nowrap flex items-center gap-2">
               {isSyncing ? 'Syncing...' : `🔄 Sync Tracking`}
             </button>
@@ -327,14 +304,13 @@ export default function Registrations() {
                   </div>
 
                   <div className="flex gap-2">
-                    <button onClick={() => handleCheckIn(reg.id, reg.attended)} disabled={reg.attended} className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition-colors ${reg.attended ? 'bg-green-100 text-green-700 cursor-not-allowed' : 'bg-brand-purple text-white hover:bg-brand-purple/90'}`}>
-                      {reg.attended ? 'Checked In' : 'Check In'}
+                    {/* UPDATED: No longer disabled, dynamic color */}
+                    <button onClick={() => handleCheckIn(reg.id, reg.attended)} className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition-colors ${reg.attended ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-brand-purple text-white hover:bg-brand-purple/90'}`}>
+                      {reg.attended ? 'Undo Check In' : 'Check In'}
                     </button>
-                    {reg.paymentStatus !== 'paid' && (
-                      <button onClick={() => handleMarkPaid(reg.id)} className="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-bold text-sm hover:bg-blue-700 transition-colors">
-                        Mark Paid
-                      </button>
-                    )}
+                    <button onClick={() => handleMarkPaid(reg.id, reg.paymentStatus)} className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition-colors ${reg.paymentStatus === 'paid' ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
+                      {reg.paymentStatus === 'paid' ? 'Undo Paid' : 'Mark Paid'}
+                    </button>
                     <button onClick={() => handleDelete(reg.id, reg.fullName)} className="bg-red-50 text-red-500 px-3 py-2.5 rounded-lg font-bold text-sm hover:bg-red-100 transition-colors" title="Delete">
                       🗑️
                     </button>

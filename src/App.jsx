@@ -37,6 +37,7 @@ const PartnersAdmin = lazy(() => import('./pages/admin/PartnersAdmin'));
 const ExecutivesAdmin = lazy(() => import('./pages/admin/ExecutivesAdmin'));
 const DepartmentsAdmin = lazy(() => import('./pages/admin/DepartmentsAdmin'));
 const SiteContentAdmin = lazy(() => import('./pages/admin/SiteContentAdmin'));
+const MedicalAdmin = lazy(() => import('./pages/admin/MedicalAdmin')); // NEW
 
 export default function App() {
   return (
@@ -71,16 +72,17 @@ export default function App() {
               </Route>
             </Route>
 
-            {/* ADMIN ROUTES: Registration, Bio-Data, Prayer */}
+            {/* ADMIN ROUTES: Registration, Bio-Data, Prayer, Medical */}
             <Route element={<ProtectedRoute roles={['reg_admin', 'presidency', 'executive', 'coordinator']} />}>
               <Route element={<Layout />}>
                 <Route path="/admin/registrations" element={<Registrations />} />
                 <Route path="/admin/biodata" element={<Biodata />} />
                 <Route path="/admin/prayer-requests" element={<PrayerRequestsHOD />} />
+                <Route path="/admin/medical" element={<MedicalAdmin />} /> {/* NEW */}
               </Route>
             </Route>
 
-            {/* ADMIN ROUTES: Finance, Reports, Plans (NO REG ADMINS) */}
+            {/* ADMIN ROUTES: Finance, Reports, Plans */}
             <Route element={<ProtectedRoute roles={['presidency', 'coordinator']} />}>
               <Route element={<Layout />}>
                 <Route path="/admin/reports" element={<Reports />} />
