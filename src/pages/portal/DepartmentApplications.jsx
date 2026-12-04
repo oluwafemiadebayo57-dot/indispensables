@@ -7,7 +7,7 @@ export default function DepartmentApplications() {
   const { user } = useAuth();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState(''); // NEW: To show errors on screen
+  const [errorMsg, setErrorMsg] = useState('');
 
   const isPresidency = user?.role === 'presidency';
   const myDepartment = user?.departmentId || 'Not Set'; 
@@ -30,7 +30,7 @@ export default function DepartmentApplications() {
         setApplications(data);
       } catch (error) {
         console.error("Firebase Error:", error);
-        setErrorMsg(`Database Error: ${error.message}. If this says "requires an index", please check the browser console.`);
+        setErrorMsg(`Database Error: ${error.message}`);
       } finally {
         setLoading(false);
       }
